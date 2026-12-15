@@ -45,6 +45,7 @@ td.n{min-width:240px;max-width:340px;white-space:pre-wrap}
 td a:not(.ib){color:var(--ac);overflow-wrap:anywhere}
 td a.ml{white-space:nowrap}
 .ph{white-space:nowrap}
+.ow{--c:#6b7686}.ow.me{--c:#2563eb}.ow.no{background:transparent;border:1px dashed var(--bd);color:var(--mu);font-weight:500}
 th[data-k]{cursor:pointer;user-select:none}th[data-k]:hover{color:var(--tx)}
 #m{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:9}
 #m[hidden]{display:none}
@@ -63,15 +64,39 @@ th[data-k]{cursor:pointer;user-select:none}th[data-k]:hover{color:var(--tx)}
 <script>
 const ST=["Əlaqə saxlanıldı","Əlaqə saxlanılmalı","Follow up","Cavab vermir","Satıldı","İmtina"];
 const SC={"Əlaqə saxlanıldı":0,"Follow up":1,"Cavab vermir":2,"Satıldı":3,"İmtina":4,"Əlaqə saxlanılmalı":5};
-const F={leads:[["date","Tarix","date"],["company","Şirkət adı"],["person","Əməkdaş adı"],["phone","Əlaqə nömrəsi","tel"],["email","Mail","email"],["source","Hardan əlaqə saxlanılıb"],["note","Qeyd","area"]],
+const F={leads:[["date","Tarix","date"],["company","Şirkət adı"],["person","Əməkdaş adı"],["phone","Əlaqə nömrəsi","tel"],["email","Mail","email"],["source","Hardan əlaqə saxlanılıb"],["owner","Kim danışdı","owner"],["note","Qeyd","area"]],
 sales:[["date","Tarix","date"],["company","Şirkət adı"],["person","Əməkdaş adı"],["phone","Əlaqə nömrəsi","tel"],["email","Mail","email"],["kind","Növ"],["price","Qiymət (₼)","number"],["note","Vacib qeydlər","area"]]};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const fd=s=>s?s.split("-").reverse().join("."):"";
 const ft=t=>t?new Date(t).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-let me=null,D={leads:[],sales:[],users:[],activity:[]},tab="leads",q="",fs="",view=[],logOpen=false,sk=null,sd=1;
+let me=null,D={leads:[],sales:[],users:[],activity:[]},tab="leads",q="",fs="",view=[],logOpen=false,sk=null,sd=1,fo="",ownSig="";
 const waitDays=r=>(r.status!=="Satıldı"&&r.status!=="İmtina")?Math.floor((Date.now()-Date.parse(r.created))/864e5):null;
+
+/* ---- kimə danışdı (lead sahibi) ---- */
+const staffName=u=>{if(!u)return"";const s=(D.staff||[]).find(x=>x.username===u);return s?s.name:u};
+function ownerSel(id,val){
+ const st=D.staff||[];
+ return '<select id="'+id+'"><option value="">— təyin edilməyib —</option>'+st.map(s=>'<option value="'+esc(s.username)+'"'+(s.username===val?" selected":"")+">"+esc(s.name)+"</option>").join("")+(val&&!st.some(s=>s.username===val)?'<option value="'+esc(val)+'" selected>'+esc(val)+"</option>":"")+"</select>";
+}
+const ownerBtn=(r,i)=>r.owner?'<button class="pill ow'+(r.owner===me.username?" me":"")+'" data-a="o" data-i="'+i+'">'+esc(staffName(r.owner))+"</button>":'<button class="pill ow no" data-a="o" data-i="'+i+'">+ Təyin et</button>';
+function ownerMenu(l){
+ const st=D.staff||[];
+ modal("<h3>Kim danışdı: "+esc(l.company)+"</h3>"+st.map((s,i)=>'<div class="li"><button class="pill ow'+(s.username===me.username?" me":"")+'" data-o="'+i+'">'+esc(s.name)+(s.username===l.owner?" ✓":"")+"</button></div>").join("")+'<div class="li"><button class="pill s2" data-o="-1">Heç kim</button></div><div class="row"><button id="no">Bağla</button></div>');
+ $("#no").onclick=closeM;
+ $("#m").querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{
+  const s=st[+b.dataset.o],u=s?s.username:"";
+  if(u===(l.owner||""))return closeM();
+  ask(s?"«"+l.company+"» lead-i «"+s.name+"» adına təyin edilsin?":"«"+l.company+"» lead-inin təyinatı silinsin?",()=>act("set_owner",{p_id:l.id,p_owner:u}),()=>ownerMenu(l));
+ });
+}
+function fillFo(){
+ const sg=JSON.stringify(D.staff||[]);
+ if(sg===ownSig)return;ownSig=sg;
+ $("#fo").innerHTML='<option value="">Bütün işçilər</option><option value="__me">Mənim lead-lərim</option>'+(D.staff||[]).filter(s=>s.username!==me.username).map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+"</option>").join("")+'<option value="__none">Təyin edilməyib</option>';
+ $("#fo").value=fo;if($("#fo").value!==fo){fo="";$("#fo").value=""}
+}
 
 /* ---- bir kliklə əlaqə ---- */
 function phoneHTML(v){
@@ -102,6 +127,7 @@ function sortView(){
   case"last_at":return r.last_at?Date.parse(r.last_at):null;
   case"wait":return waitDays(r);
   case"status":return ST.indexOf(r.status);
+  case"owner":return staffName(r.owner).toLowerCase()||null;
   case"price":return r.price==null||r.price===""?null:Number(r.price);
   default:{const v=String(r[sk]??"").trim().toLowerCase();return v||null}}};
  view.sort((a,b)=>{const x=g(a),y=g(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return(typeof x==="string"?x.localeCompare(y,"az"):x-y)*sd});
@@ -112,16 +138,16 @@ const info=m=>{modal("<h3>Məlumat</h3><div>"+esc(m)+'</div><div class="row"><bu
 function exportCSV(){
  if(!view.length)return info("İxrac üçün qeyd yoxdur.");
  const t=tab==="leads";
- const cols=t?[["Tarix","date"],["Şirkət adı","company"],["Əməkdaş adı","person"],["Əlaqə nömrəsi","phone"],["Mail","email"],["Hardan əlaqə saxlanılıb","source"],["Status","status"],["Qeyd","note"],["Son dəyişən","last_by"],["Son dəyişiklik tarixi","last_at"]]
+ const cols=t?[["Tarix","date"],["Şirkət adı","company"],["Əməkdaş adı","person"],["Əlaqə nömrəsi","phone"],["Mail","email"],["Hardan əlaqə saxlanılıb","source"],["Status","status"],["Kim danışdı","owner"],["Qeyd","note"],["Son dəyişən","last_by"],["Son dəyişiklik tarixi","last_at"]]
   :[["Tarix","date"],["Şirkət adı","company"],["Əməkdaş adı","person"],["Əlaqə nömrəsi","phone"],["Mail","email"],["Növ","kind"],["Qiymət","price"],["Vacib qeydlər","note"],["Son dəyişən","last_by"],["Son dəyişiklik tarixi","last_at"]];
  const cell=(v,ph)=>{v=String(v??"");if(ph&&v)v='="'+v.replace(/"/g,"")+'"';else if(/^[=+\-@\t\r]/.test(v)&&!/^@[\w.]{2,30}$/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
- const txt=[cols.map(c=>cell(c[0])).join(";")].concat(view.map(r=>cols.map(c=>cell(r[c[1]],c[1]==="phone")).join(";"))).join("\r\n");
+ const txt=[cols.map(c=>cell(c[0])).join(";")].concat(view.map(r=>cols.map(c=>cell(c[1]==="owner"?staffName(r.owner):r[c[1]],c[1]==="phone")).join(";"))).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+txt],{type:"text/csv;charset=utf-8"}));
  a.download=(t?"leads-":"satislar-")+today()+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
 const nz=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[\s_.\-]+/g,"");
 const HM={};
-Object.entries({date:["date","tarix"],company:["company","şirkət adı","şirkət","sirket adi","sirket"],person:["person","əməkdaş adı","əməkdaş","əlaqədar şəxs","ad soyad"],phone:["phone","əlaqə nömrəsi","telefon","nömrə","mobil"],email:["email","e-mail","mail","mail ünvanı"],source:["source","hardan əlaqə saxlanılıb","hardan əlaqə","mənbə"],note:["note","qeyd"],status:["status"]}).forEach(([k,l])=>l.forEach(x=>HM[nz(x)]=k));
+Object.entries({date:["date","tarix"],company:["company","şirkət adı","şirkət","sirket adi","sirket"],person:["person","əməkdaş adı","əməkdaş","əlaqədar şəxs","ad soyad"],phone:["phone","əlaqə nömrəsi","telefon","nömrə","mobil"],email:["email","e-mail","mail","mail ünvanı"],source:["source","hardan əlaqə saxlanılıb","hardan əlaqə","mənbə"],note:["note","qeyd"],status:["status"],owner:["owner","kimə danışdı","kim danışdı","təyin olunub","işçi"]}).forEach(([k,l])=>l.forEach(x=>HM[nz(x)]=k));
 function parseCSV(tx){
  tx=tx.replace(/^﻿/,"");
  const fl=tx.split(/\r?\n/,1)[0];
@@ -154,6 +180,7 @@ async function importFile(f){
    else d="";
    o.date=d&&!isNaN(Date.parse(d))?d:today();
    o.status=ST.find(x=>nz(x)===nz(o.status))||"Əlaqə saxlanıldı";
+   {const oq=nz(o.owner),os=oq&&(D.staff||[]).find(x=>nz(x.name)===oq||nz(x.username)===oq);o.owner=os?os.username:""}
    out.push(o);
   }
   if(!out.length)return info("Heç bir sətirdə şirkət adı yoxdur.");
@@ -201,7 +228,7 @@ function ask(msg,ok,back){
 }
 function form(kind,d,title,onOk){
  const fl=F[kind];
- modal("<h3>"+esc(title)+"</h3>"+fl.map((f,i)=>"<label>"+f[1]+"</label>"+(f[2]==="area"?'<textarea id="f'+i+'">'+esc(d[f[0]])+"</textarea>":'<input id="f'+i+'" type="'+(f[2]||"text")+'" value="'+esc(d[f[0]])+'">')).join("")+'<div class="err" id="fe"></div><div class="row"><button id="no">Ləğv et</button><button class="p" id="ok">Yadda saxla</button></div>');
+ modal("<h3>"+esc(title)+"</h3>"+fl.map((f,i)=>"<label>"+f[1]+"</label>"+(f[2]==="area"?'<textarea id="f'+i+'">'+esc(d[f[0]])+"</textarea>":f[2]==="owner"?ownerSel("f"+i,d.owner):'<input id="f'+i+'" type="'+(f[2]||"text")+'" value="'+esc(d[f[0]])+'">')).join("")+'<div class="err" id="fe"></div><div class="row"><button id="no">Ləğv et</button><button class="p" id="ok">Yadda saxla</button></div>');
  $("#no").onclick=closeM;
  $("#ok").onclick=()=>{
   fl.forEach((f,i)=>d[f[0]]=$("#f"+i).value.trim());
@@ -209,7 +236,7 @@ function form(kind,d,title,onOk){
   ask("Dəyişikliyi təsdiqləyirsiniz? Digər istifadəçilər də görəcək.",()=>onOk(d),()=>form(kind,d,title,onOk));
  };
 }
-function addNew(){const t=tab==="leads";form(tab,{date:today(),...(t?{status:"Əlaqə saxlanıldı"}:{})},t?"Yeni lead":"Yeni satış",x=>act(t?"save_lead":"save_sale",{p:x}))}
+function addNew(){const t=tab==="leads";form(tab,{date:today(),...(t?{status:"Əlaqə saxlanıldı",owner:me.username}:{})},t?"Yeni lead":"Yeni satış",x=>act(t?"save_lead":"save_sale",{p:x}))}
 function edit(o){const t=tab==="leads";form(tab,{...o},"Dəyişiklik",x=>act(t?"save_lead":"save_sale",{p:x}))}
 function statusMenu(l){
  modal("<h3>Status: "+esc(l.company)+"</h3>"+ST.map((s,i)=>'<div class="li"><button class="pill s'+SC[s]+'" data-s="'+i+'">'+s+"</button></div>").join("")+'<div class="row"><button id="no">Bağla</button></div>');
@@ -238,31 +265,31 @@ function logUI(){
 }
 function shell(){
  const a=me.role==="admin";
- $("#root").innerHTML='<div class="top"><div><b>Satış CRM</b><div class="mu">'+esc(me.name)+(a?" · admin":"")+'</div></div><div>'+(a?'<button id="bu">İşçilər</button> <button id="bl">Jurnal</button> ':"")+'<button id="bo">Çıxış</button></div></div><div class="tabs"><button data-t="sales">Satışlarım</button><button data-t="leads">Leads</button></div><div class="bar"><input id="q" placeholder="Axtarış..."><select id="fs"><option value="">Bütün statuslar</option>'+ST.map(s=>"<option>"+s+"</option>").join("")+'</select>'+(a?'<button id="exp" title="Cədvəldə görünən qeydləri Excel/CSV kimi yüklə">⬇ İxrac</button>':"")+'<button id="imp" title="Excel/CSV faylından lead yüklə">⬆ Yüklə</button><button class="p" id="add">+ Əlavə et</button><input type="file" id="fi" accept=".csv,.txt,text/csv" hidden></div><div id="sum" class="mu" style="padding:0 14px 8px"></div><div class="wrap"><table id="tb"></table></div>';
+ $("#root").innerHTML='<div class="top"><div><b>Satış CRM</b><div class="mu">'+esc(me.name)+(a?" · admin":"")+'</div></div><div>'+(a?'<button id="bu">İşçilər</button> <button id="bl">Jurnal</button> ':"")+'<button id="bo">Çıxış</button></div></div><div class="tabs"><button data-t="sales">Satışlarım</button><button data-t="leads">Leads</button></div><div class="bar"><input id="q" placeholder="Axtarış..."><select id="fs"><option value="">Bütün statuslar</option>'+ST.map(s=>"<option>"+s+"</option>").join("")+'</select><select id="fo" title="Kim danışdı"></select>'+(a?'<button id="exp" title="Cədvəldə görünən qeydləri Excel/CSV kimi yüklə">⬇ İxrac</button>':"")+'<button id="imp" title="Excel/CSV faylından lead yüklə">⬆ Yüklə</button><button class="p" id="add">+ Əlavə et</button><input type="file" id="fi" accept=".csv,.txt,text/csv" hidden></div><div id="sum" class="mu" style="padding:0 14px 8px"></div><div class="wrap"><table id="tb"></table></div>';
  if(a){$("#bu").onclick=usersUI;$("#bl").onclick=logUI}
  $("#bo").onclick=logout;$("#add").onclick=addNew;if(a)$("#exp").onclick=exportCSV;$("#imp").onclick=()=>$("#fi").click();$("#fi").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importFile(f)};
- $("#q").oninput=e=>{q=e.target.value;render()};$("#fs").onchange=e=>{fs=e.target.value;render()};
+ $("#q").oninput=e=>{q=e.target.value;render()};$("#fs").onchange=e=>{fs=e.target.value;render()};$("#fo").onchange=e=>{fo=e.target.value;render()};
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;sk=null;render()});
  $("#tb").onclick=e=>{const th=e.target.closest("th[data-k]");if(th){sortBy(th.dataset.k,+th.dataset.f);return}const b=e.target.closest("[data-a]");if(!b)return;const o=view[b.dataset.i];
-  if(b.dataset.a==="e")edit(o);else if(b.dataset.a==="s")statusMenu(o);
+  if(b.dataset.a==="e")edit(o);else if(b.dataset.a==="s")statusMenu(o);else if(b.dataset.a==="o")ownerMenu(o);
   else ask("«"+o.company+"» silinsin?",()=>act("delete_row",{p_table:tab,p_id:o.id}))};
 }
 function render(){
  if(!me||!$("#tb"))return;
  const t=tab==="leads",a=me.role==="admin",k=q.toLowerCase();
  document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
- $("#fs").style.display=t?"":"none";$("#imp").style.display=t?"":"none";
- view=(t?D.leads:D.sales).filter(r=>(!t||!fs||r.status===fs)&&(!k||[r.company,r.person,r.phone,r.email,r.source,r.kind,r.note].join(" ").toLowerCase().includes(k)));
+ fillFo();$("#fs").style.display=t?"":"none";$("#fo").style.display=t?"":"none";$("#imp").style.display=t?"":"none";
+ view=(t?D.leads:D.sales).filter(r=>(!t||!fs||r.status===fs)&&(!t||!fo||(fo==="__me"?r.owner===me.username:fo==="__none"?!r.owner:r.owner===fo))&&(!k||[r.company,r.person,r.phone,r.email,r.source,r.kind,r.note,t?staffName(r.owner):""].join(" ").toLowerCase().includes(k)));
  if(sk)sortView();
- const hd=t?[["Tarix","date",1],["Şirkət adı","company",1],["Əməkdaş adı","person",1],["Əlaqə nömrəsi","phone",1],["Mail","email",1],["Hardan əlaqə","source",1],["Neçə gündür gözləyir","wait",-1],["Status","status",1],["Qeyd","note",1],["Son dəyişiklik","last_at",-1],["",null]]:[["Tarix","date",1],["Şirkət adı","company",1],["Əməkdaş adı","person",1],["Əlaqə nömrəsi","phone",1],["Mail","email",1],["Növ","kind",1],["Qiymət","price",-1],["Vacib qeydlər","note",1],["Son dəyişiklik","last_at",-1],["",null]];
+ const hd=t?[["Tarix","date",1],["Şirkət adı","company",1],["Əməkdaş adı","person",1],["Əlaqə nömrəsi","phone",1],["Mail","email",1],["Hardan əlaqə","source",1],["Neçə gündür gözləyir","wait",-1],["Status","status",1],["Kim danışdı","owner",1],["Qeyd","note",1],["Son dəyişiklik","last_at",-1],["",null]]:[["Tarix","date",1],["Şirkət adı","company",1],["Əməkdaş adı","person",1],["Əlaqə nömrəsi","phone",1],["Mail","email",1],["Növ","kind",1],["Qiymət","price",-1],["Vacib qeydlər","note",1],["Son dəyişiklik","last_at",-1],["",null]];
  $("#tb").innerHTML="<thead><tr>"+hd.map(h=>"<th"+(h[1]?' data-k="'+h[1]+'" data-f="'+h[2]+'" title="Sıralamaq üçün klikləyin"':"")+">"+h[0]+(sk&&sk===h[1]?(sd===1?" ▲":" ▼"):"")+"</th>").join("")+"</tr></thead><tbody>"+view.map((r,i)=>{
   const c=[fd(r.date),"<b>"+esc(r.company)+"</b>",esc(r.person),phoneHTML(r.phone),mailHTML(r.email)];
   const w=waitDays(r);
-  if(t){c.push(linkify(r.source),w!=null?w+" gün":"—",'<button class="pill s'+(SC[r.status]??2)+'" data-a="s" data-i="'+i+'">'+esc(r.status)+"</button>",'<div class="n">'+linkify(r.note)+"</div>")}
+  if(t){c.push(linkify(r.source),w!=null?w+" gün":"—",'<button class="pill s'+(SC[r.status]??2)+'" data-a="s" data-i="'+i+'">'+esc(r.status)+"</button>",ownerBtn(r,i),'<div class="n">'+linkify(r.note)+"</div>")}
   else c.push(esc(r.kind),r.price!=null?esc(r.price)+" ₼":"",'<div class="n">'+linkify(r.note)+"</div>");
   c.push('<span class="mu">'+esc(r.last_by||"")+"<br>"+ft(r.last_at)+"</span>");
   c.push('<button data-a="e" data-i="'+i+'">✎</button>'+(a?' <button class="d" data-a="x" data-i="'+i+'">🗑</button>':""));
-  return "<tr>"+c.map((x,j)=>"<td"+((t&&j===8)||(!t&&j===7)?' class="n"':"")+">"+x+"</td>").join("")+"</tr>";
+  return "<tr>"+c.map((x,j)=>"<td"+((t&&j===9)||(!t&&j===7)?' class="n"':"")+">"+x+"</td>").join("")+"</tr>";
  }).join("")+"</tbody>";
  $("#sum").textContent=view.length+" qeyd"+(t?"":" · Cəmi: "+view.reduce((s,r)=>s+(Number(r.price)||0),0).toLocaleString("en-US")+" ₼");
 }
