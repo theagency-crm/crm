@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Satış CRM">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#011641">
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--tx:#18202e;--mu:#6b7686;--bd:#e0e5ec;--ac:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--bg:#0f141c;--card:#18202c;--tx:#e8edf5;--mu:#93a0b3;--bd:#2a3444;--ac:#5b8def}}
@@ -55,6 +55,22 @@ th[data-k]{cursor:pointer;user-select:none}th[data-k]:hover{color:var(--tx)}
 .li{padding:8px 0;border-bottom:1px solid var(--bd)}
 .lg{width:100%;max-width:360px;margin:12vh auto;padding:0 14px}.lg .box{max-width:none}
 .err{color:#dc2626;margin-top:8px;min-height:18px}
+.v{min-width:0}
+@media(max-width:720px){
+.bar{padding:10px}.bar input{flex:1 1 100%}
+.wrap{margin:0 10px 10px;background:transparent;border:0;border-radius:0}
+table,thead,tbody{display:block;min-width:0;width:100%}
+thead{display:none}
+tr{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+td{display:flex;gap:10px;align-items:flex-start;border:0;padding:4px 0}
+td::before{content:attr(data-label);flex:0 0 92px;color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding-top:2px}
+td.e{display:none}
+td.n{min-width:0;max-width:none}
+td .v{flex:1;overflow-wrap:anywhere;white-space:normal}
+td .n{white-space:pre-wrap}
+td[data-label="Şirkət adı"]{font-size:16px}td[data-label="Şirkət adı"]::before{display:none}
+td[data-label=""]{justify-content:flex-end;margin-top:6px;padding-top:8px;border-top:1px solid var(--bd)}td[data-label=""]::before{display:none}td[data-label=""] .v{flex:none}
+}
 </style>
 </head>
 <body>
@@ -205,7 +221,7 @@ const act=async(fn,a)=>{await rpc(fn,{p_token:me.token,...a});await refresh()};
 async function refresh(){D=await rpc("get_data",{p_token:me.token});render();if(logOpen)logUI()}
 
 function loginUI(msg){
- $("#root").innerHTML='<div class="lg"><div class="box"><h3>Satış CRM</h3><label>İstifadəçi adı</label><input id="u" autocomplete="username" autocapitalize="none"><label>Parol</label><input id="p" type="password" autocomplete="current-password"><div class="err" id="e">'+esc(msg||"")+'</div><div class="row"><button class="p" id="go">Daxil ol</button></div></div></div>';
+ $("#root").innerHTML='<div class="lg"><div class="box"><img src="icon-192.png" alt="" width="64" height="64" style="border-radius:14px;display:block;margin:0 auto 10px"><h3 style="text-align:center">Satış CRM</h3><label>İstifadəçi adı</label><input id="u" autocomplete="username" autocapitalize="none"><label>Parol</label><input id="p" type="password" autocomplete="current-password"><div class="err" id="e">'+esc(msg||"")+'</div><div class="row"><button class="p" id="go">Daxil ol</button></div></div></div>';
  $("#go").onclick=doLogin;$("#p").onkeydown=e=>{if(e.key==="Enter")doLogin()};
 }
 async function doLogin(){
@@ -265,7 +281,7 @@ function logUI(){
 }
 function shell(){
  const a=me.role==="admin";
- $("#root").innerHTML='<div class="top"><div><b>Satış CRM</b><div class="mu">'+esc(me.name)+(a?" · admin":"")+'</div></div><div>'+(a?'<button id="bu">İşçilər</button> <button id="bl">Jurnal</button> ':"")+'<button id="bo">Çıxış</button></div></div><div class="tabs"><button data-t="sales">Satışlarım</button><button data-t="leads">Leads</button></div><div class="bar"><input id="q" placeholder="Axtarış..."><select id="fs"><option value="">Bütün statuslar</option>'+ST.map(s=>"<option>"+s+"</option>").join("")+'</select><select id="fo" title="Kim danışdı"></select>'+(a?'<button id="exp" title="Cədvəldə görünən qeydləri Excel/CSV kimi yüklə">⬇ İxrac</button>':"")+'<button id="imp" title="Excel/CSV faylından lead yüklə">⬆ Yüklə</button><button class="p" id="add">+ Əlavə et</button><input type="file" id="fi" accept=".csv,.txt,text/csv" hidden></div><div id="sum" class="mu" style="padding:0 14px 8px"></div><div class="wrap"><table id="tb"></table></div>';
+ $("#root").innerHTML='<div class="top"><div style="display:flex;gap:10px;align-items:center"><img src="icon-192.png" alt="" width="34" height="34" style="border-radius:8px"><div><b>Satış CRM</b><div class="mu">'+esc(me.name)+(a?" · admin":"")+'</div></div></div><div>'+(a?'<button id="bu">İşçilər</button> <button id="bl">Jurnal</button> ':"")+'<button id="bo">Çıxış</button></div></div><div class="tabs"><button data-t="sales">Satışlarım</button><button data-t="leads">Leads</button></div><div class="bar"><input id="q" placeholder="Axtarış..."><select id="fs"><option value="">Bütün statuslar</option>'+ST.map(s=>"<option>"+s+"</option>").join("")+'</select><select id="fo" title="Kim danışdı"></select>'+(a?'<button id="exp" title="Cədvəldə görünən qeydləri Excel/CSV kimi yüklə">⬇ İxrac</button>':"")+'<button id="imp" title="Excel/CSV faylından lead yüklə">⬆ Yüklə</button><button class="p" id="add">+ Əlavə et</button><input type="file" id="fi" accept=".csv,.txt,text/csv" hidden></div><div id="sum" class="mu" style="padding:0 14px 8px"></div><div class="wrap"><table id="tb"></table></div>';
  if(a){$("#bu").onclick=usersUI;$("#bl").onclick=logUI}
  $("#bo").onclick=logout;$("#add").onclick=addNew;if(a)$("#exp").onclick=exportCSV;$("#imp").onclick=()=>$("#fi").click();$("#fi").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importFile(f)};
  $("#q").oninput=e=>{q=e.target.value;render()};$("#fs").onchange=e=>{fs=e.target.value;render()};$("#fo").onchange=e=>{fo=e.target.value;render()};
@@ -289,7 +305,7 @@ function render(){
   else c.push(esc(r.kind),r.price!=null?esc(r.price)+" ₼":"",'<div class="n">'+linkify(r.note)+"</div>");
   c.push('<span class="mu">'+esc(r.last_by||"")+"<br>"+ft(r.last_at)+"</span>");
   c.push('<button data-a="e" data-i="'+i+'">✎</button>'+(a?' <button class="d" data-a="x" data-i="'+i+'">🗑</button>':""));
-  return "<tr>"+c.map((x,j)=>"<td"+((t&&j===9)||(!t&&j===7)?' class="n"':"")+">"+x+"</td>").join("")+"</tr>";
+  return "<tr>"+c.map((x,j)=>{const cl=((t&&j===9)||(!t&&j===7)?"n ":"")+(x===""||x==null||x==='<div class="n"></div>'?"e":"");return"<td"+(cl.trim()?' class="'+cl.trim()+'"':"")+' data-label="'+esc(hd[j][0])+'"><div class="v">'+x+"</div></td>"}).join("")+"</tr>";
  }).join("")+"</tbody>";
  $("#sum").textContent=view.length+" qeyd"+(t?"":" · Cəmi: "+view.reduce((s,r)=>s+(Number(r.price)||0),0).toLocaleString("en-US")+" ₼");
 }
